@@ -10,10 +10,8 @@ import org.springframework.http.HttpStatus;
 import com.atamoto.model.AppUser;
 import com.atamoto.model.UserRole;
 import com.atamoto.repository.UserRepository;
-
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Objects;
 import java.util.List;
@@ -67,7 +65,6 @@ public class CarService {
         car.setPrice(updatedCar.getPrice());
         car.setAvailable(updatedCar.isAvailable());
 
-        // Nie zmieniamy owner — autor pozostaje ten sam.
         return carRepository.save(car);
     }
 
@@ -90,7 +87,7 @@ public class CarService {
     }
 
     public List<Car> getCarsUpToPrice(BigDecimal price) {
-        return carRepository.findByPriceLessThanEqual(price);
+        return carRepository.findByPriceLessThanEqual(price.doubleValue());
     }
     private AppUser getCurrentUser() {
         Authentication authentication =

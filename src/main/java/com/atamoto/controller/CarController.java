@@ -1,68 +1,64 @@
 package com.atamoto.controller;
 import com.atamoto.model.Car;
-import com.atamoto.repository.CarRepository;
+import com.atamoto.service.CarService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
-
+import java.math.BigDecimal;
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/cars")
 public class CarController {
 
-    private final CarRepository carRepository;
+    private final CarService carService;
 
-    public CarController(CarRepository carRepository) {
-        this.carRepository = carRepository;
+    public CarController(CarService carService) {
+        this.carService = carService;
     }
 
     @GetMapping
     public List<Car> getAllCars() {
-        return carRepository.findAll();
+        return carService.getAllCars();
     }
 
     @GetMapping("/{id}")
     public Car getCarById(@PathVariable Long id) {
-        return carRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Car not found"));
+        return carService.getCarById(id);
     }
 
     @GetMapping("/search")
-    public List<Car> searchCars(@RequestParam String brand) {
-        return carRepository.findByBrandIgnoreCase(brand);
+    public List<Car> searchCarsByBrand(@RequestParam String brand) {
+        return carService.searchByBrand(brand);
+    }
+
+    @GetMapping("/search/model")
+    public List<Car> searchCarsByModel(@RequestParam String model) {
+        return carService.searchByModel(model);
+    }
+
+    @GetMapping("/search/price")
+    public List<Car> searchCarsByPrice(@RequestParam BigDecimal maxPrice) {
+        return carService.getCarsUpToPrice(maxPrice);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Car addCar(@Valid @RequestBody Car car) {
-        car.setId(null);
-        return carRepository.save(car);
+        return carService.createCar(car);
     }
 
     @PutMapping("/{id}")
-    public Car updateCar(@PathVariable Long id,
-                         @Valid @RequestBody Car updatedCar) {
-
-        Car car = getCarById(id);
-
-        car.setBrand(updatedCar.getBrand());
-        car.setModel(updatedCar.getModel());
-        car.setYear(updatedCar.getYear());
-        car.setMileage(updatedCar.getMileage());
-        car.setFuelType(updatedCar.getFuelType());
-        car.setPrice(updatedCar.getPrice());
-        car.setAvailable(updatedCar.isAvailable());
-
-        return carRepository.save(car);
+    public Car updateCar(
+            @PathVariable Long id,
+            @Valid @RequestBody Car updatedCar
+    ) {
+        return carService.updateCar(id, updatedCar);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteCar(@PathVariable Long id) {
-        Car car = getCarById(id);
-        carRepository.delete(car);
+        carService.deleteCar(id);
     }
 }
