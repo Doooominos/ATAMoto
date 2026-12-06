@@ -8,6 +8,8 @@ public record CarResponse(
         int mileage,
         String fuelType,
         double price,
-        boolean available
+        boolean available,
+        Long categoryId,
+        String categoryName
 ) {
 }

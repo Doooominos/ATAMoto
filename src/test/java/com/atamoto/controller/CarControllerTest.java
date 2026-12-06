@@ -1,10 +1,12 @@
 package com.atamoto.controller;
+
 import com.atamoto.dto.CarRequest;
 import com.atamoto.dto.CarResponse;
 import com.atamoto.service.CarService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -19,9 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         value = CarController.class,
         properties = "atamoto.jwt.secret=01234567890123456789012345678901"
 )
-@org.springframework.context.annotation.Import(
-        com.atamoto.security.SecurityConfig.class
-)
+@Import(com.atamoto.security.SecurityConfig.class)
 class CarControllerTest {
 
     @Autowired
@@ -39,8 +39,10 @@ class CarControllerTest {
                 2020,
                 50000,
                 "Benzyna",
-                55000,
-                true
+                55000.0,
+                true,
+                1L,
+                "SUV"
         );
 
         when(carService.getAllCars()).thenReturn(List.of(car));
@@ -50,7 +52,9 @@ class CarControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$[0].id").value(1))
                 .andExpect(jsonPath("$[0].brand").value("Toyota"))
-                .andExpect(jsonPath("$[0].model").value("Corolla"));
+                .andExpect(jsonPath("$[0].model").value("Corolla"))
+                .andExpect(jsonPath("$[0].categoryId").value(1))
+                .andExpect(jsonPath("$[0].categoryName").value("SUV"));
 
         verify(carService).getAllCars();
     }
@@ -58,7 +62,6 @@ class CarControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void addCarShouldCreateCar() throws Exception {
-
         CarResponse response = new CarResponse(
                 1L,
                 "Toyota",
@@ -66,21 +69,24 @@ class CarControllerTest {
                 2020,
                 50000,
                 "Benzyna",
-                55000,
-                true
+                55000.0,
+                true,
+                1L,
+                "SUV"
         );
 
         String requestJson = """
-            {
-                "brand": "Toyota",
-                "model": "Corolla",
-                "year": 2020,
-                "mileage": 50000,
-                "fuelType": "Benzyna",
-                "price": 55000,
-                "available": true
-            }
-            """;
+                {
+                    "brand": "Toyota",
+                    "model": "Corolla",
+                    "year": 2020,
+                    "mileage": 50000,
+                    "fuelType": "Benzyna",
+                    "price": 55000,
+                    "available": true,
+                    "categoryId": 1
+                }
+                """;
 
         when(carService.createCar(any(CarRequest.class)))
                 .thenReturn(response);
@@ -92,7 +98,9 @@ class CarControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.brand").value("Toyota"))
-                .andExpect(jsonPath("$.model").value("Corolla"));
+                .andExpect(jsonPath("$.model").value("Corolla"))
+                .andExpect(jsonPath("$.categoryId").value(1))
+                .andExpect(jsonPath("$.categoryName").value("SUV"));
 
         verify(carService).createCar(any(CarRequest.class));
     }
@@ -103,6 +111,30 @@ class CarControllerTest {
         String invalidRequest = """
                 {
                     "brand": "",
+                    "model": "Corolla",
+                    "year": 2020,
+                    "mileage": 50000,
+                    "fuelType": "Benzyna",
+                    "price": 55000,
+                    "available": true,
+                    "categoryId": 1
+                }
+                """;
+
+        mockMvc.perform(post("/api/cars")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidRequest))
+                .andExpect(status().isBadRequest());
+
+        verify(carService, never()).createCar(any(CarRequest.class));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void addCarShouldReturnBadRequestWhenCategoryIdIsMissing() throws Exception {
+        String invalidRequest = """
+                {
+                    "brand": "Toyota",
                     "model": "Corolla",
                     "year": 2020,
                     "mileage": 50000,

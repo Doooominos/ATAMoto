@@ -4,8 +4,10 @@ import com.atamoto.dto.CarRequest;
 import com.atamoto.dto.CarResponse;
 import com.atamoto.model.AppUser;
 import com.atamoto.model.Car;
+import com.atamoto.model.Category;
 import com.atamoto.model.UserRole;
 import com.atamoto.repository.CarRepository;
+import com.atamoto.repository.CategoryRepository;
 import com.atamoto.repository.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -22,13 +24,16 @@ public class CarService {
 
     private final CarRepository carRepository;
     private final UserRepository userRepository;
+    private final CategoryRepository categoryRepository;
 
     public CarService(
             CarRepository carRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            CategoryRepository categoryRepository
     ) {
         this.carRepository = carRepository;
         this.userRepository = userRepository;
+        this.categoryRepository = categoryRepository;
     }
 
     public List<CarResponse> getAllCars() {
@@ -108,6 +113,14 @@ public class CarService {
                 ));
     }
 
+    private Category findCategoryById(Long id) {
+        return categoryRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Nie znaleziono kategorii o ID: " + id
+                ));
+    }
+
     private void updateCarFields(Car car, CarRequest request) {
         car.setBrand(request.brand());
         car.setModel(request.model());
@@ -116,9 +129,12 @@ public class CarService {
         car.setFuelType(request.fuelType());
         car.setPrice(request.price());
         car.setAvailable(request.available());
+        car.setCategory(findCategoryById(request.categoryId()));
     }
 
     private CarResponse toResponse(Car car) {
+        Category category = car.getCategory();
+
         return new CarResponse(
                 car.getId(),
                 car.getBrand(),
@@ -127,7 +143,9 @@ public class CarService {
                 car.getMileage(),
                 car.getFuelType(),
                 car.getPrice(),
-                car.isAvailable()
+                car.isAvailable(),
+                category != null ? category.getId() : null,
+                category != null ? category.getName() : null
         );
     }
 

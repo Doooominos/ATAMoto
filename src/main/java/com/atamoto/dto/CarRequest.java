@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.NotNull;
 
 public record CarRequest(
 
@@ -25,7 +26,10 @@ public record CarRequest(
         @Positive(message = "Cena musi być większa od zera")
         double price,
 
-        boolean available
+        boolean available,
+
+        @NotNull(message = "Kategoria jest wymagana")
+        Long categoryId
 
 ) {
 }
