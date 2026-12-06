@@ -2,8 +2,10 @@ package com.atamoto.service;
 
 import com.atamoto.model.AppUser;
 import com.atamoto.model.Car;
+import com.atamoto.model.Category;
 import com.atamoto.model.UserRole;
 import com.atamoto.repository.CarRepository;
+import com.atamoto.repository.CategoryRepository;
 import com.atamoto.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,10 +18,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
-
 import java.util.List;
 import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -33,14 +33,20 @@ class CarServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private CategoryRepository categoryRepository;
+
     @InjectMocks
     private CarService carService;
 
     private AppUser user;
+    private Category category;
 
     @BeforeEach
     void setUp() {
         user = createUser(1L, "user@test.com", UserRole.USER);
+
+        category = new Category(1L, "SUV", "Samochody terenowe");
 
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(
@@ -98,6 +104,9 @@ class CarServiceTest {
         when(userRepository.findByEmail(user.getEmail()))
                 .thenReturn(Optional.of(user));
 
+        when(categoryRepository.findById(1L))
+                .thenReturn(Optional.of(category));
+
         when(carRepository.save(any(Car.class)))
                 .thenAnswer(invocation -> {
                     Car savedCar = invocation.getArgument(0);
@@ -113,16 +122,20 @@ class CarServiceTest {
                         50000,
                         "Benzyna",
                         55000,
-                        true
+                        true,
+                        1L
                 )
         );
 
         assertEquals(1L, result.id());
         assertEquals("Toyota", result.brand());
+        assertEquals(1L, result.categoryId());
+        assertEquals("SUV", result.categoryName());
 
         verify(carRepository).save(argThat(car ->
                 car.getOwner() == user
                         && car.getBrand().equals("Toyota")
+                        && car.getCategory() == category
         ));
     }
 
@@ -131,8 +144,13 @@ class CarServiceTest {
         Car car = createCar(1L, user);
 
         when(carRepository.findById(1L)).thenReturn(Optional.of(car));
+
         when(userRepository.findByEmail(user.getEmail()))
                 .thenReturn(Optional.of(user));
+
+        when(categoryRepository.findById(1L))
+                .thenReturn(Optional.of(category));
+
         when(carRepository.save(any(Car.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -145,12 +163,15 @@ class CarServiceTest {
                         20000,
                         "Benzyna",
                         70000,
-                        true
+                        true,
+                        1L
                 )
         );
 
         assertEquals("Honda", result.brand());
         assertEquals("Civic", result.model());
+        assertEquals(1L, result.categoryId());
+        assertEquals("SUV", result.categoryName());
 
         verify(carRepository).save(car);
     }
@@ -162,6 +183,7 @@ class CarServiceTest {
         Car car = createCar(1L, anotherUser);
 
         when(carRepository.findById(1L)).thenReturn(Optional.of(car));
+
         when(userRepository.findByEmail(user.getEmail()))
                 .thenReturn(Optional.of(user));
 
@@ -176,7 +198,8 @@ class CarServiceTest {
                                 20000,
                                 "Benzyna",
                                 70000,
-                                true
+                                true,
+                                1L
                         )
                 )
         );
@@ -190,6 +213,7 @@ class CarServiceTest {
         Car car = createCar(1L, user);
 
         when(carRepository.findById(1L)).thenReturn(Optional.of(car));
+
         when(userRepository.findByEmail(user.getEmail()))
                 .thenReturn(Optional.of(user));
 
