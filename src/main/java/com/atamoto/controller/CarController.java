@@ -1,5 +1,7 @@
 package com.atamoto.controller;
-import com.atamoto.model.Car;
+
+import com.atamoto.dto.CarRequest;
+import com.atamoto.dto.CarResponse;
 import com.atamoto.service.CarService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -18,42 +20,50 @@ public class CarController {
     }
 
     @GetMapping
-    public List<Car> getAllCars() {
+    public List<CarResponse> getAllCars() {
         return carService.getAllCars();
     }
 
     @GetMapping("/{id}")
-    public Car getCarById(@PathVariable Long id) {
+    public CarResponse getCarById(@PathVariable Long id) {
         return carService.getCarById(id);
     }
 
     @GetMapping("/search")
-    public List<Car> searchCarsByBrand(@RequestParam String brand) {
+    public List<CarResponse> searchCarsByBrand(
+            @RequestParam String brand
+    ) {
         return carService.searchByBrand(brand);
     }
 
     @GetMapping("/search/model")
-    public List<Car> searchCarsByModel(@RequestParam String model) {
+    public List<CarResponse> searchCarsByModel(
+            @RequestParam String model
+    ) {
         return carService.searchByModel(model);
     }
 
     @GetMapping("/search/price")
-    public List<Car> searchCarsByPrice(@RequestParam BigDecimal maxPrice) {
+    public List<CarResponse> searchCarsByPrice(
+            @RequestParam BigDecimal maxPrice
+    ) {
         return carService.getCarsUpToPrice(maxPrice);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Car addCar(@Valid @RequestBody Car car) {
-        return carService.createCar(car);
+    public CarResponse addCar(
+            @Valid @RequestBody CarRequest carRequest
+    ) {
+        return carService.createCar(carRequest);
     }
 
     @PutMapping("/{id}")
-    public Car updateCar(
+    public CarResponse updateCar(
             @PathVariable Long id,
-            @Valid @RequestBody Car updatedCar
+            @Valid @RequestBody CarRequest carRequest
     ) {
-        return carService.updateCar(id, updatedCar);
+        return carService.updateCar(id, carRequest);
     }
 
     @DeleteMapping("/{id}")

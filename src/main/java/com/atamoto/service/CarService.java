@@ -1,27 +1,28 @@
-
 package com.atamoto.service;
 
+import com.atamoto.dto.CarRequest;
+import com.atamoto.dto.CarResponse;
+import com.atamoto.model.AppUser;
 import com.atamoto.model.Car;
+import com.atamoto.model.UserRole;
 import com.atamoto.repository.CarRepository;
+import com.atamoto.repository.UserRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.http.HttpStatus;
-import com.atamoto.model.AppUser;
-import com.atamoto.model.UserRole;
-import com.atamoto.repository.UserRepository;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-
-import java.util.Objects;
-import java.util.List;
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Objects;
 
 @Service
 public class CarService {
 
     private final CarRepository carRepository;
     private final UserRepository userRepository;
+
     public CarService(
             CarRepository carRepository,
             UserRepository userRepository
@@ -30,47 +31,47 @@ public class CarService {
         this.userRepository = userRepository;
     }
 
-    public List<Car> getAllCars() {
-        return carRepository.findAll();
+    public List<CarResponse> getAllCars() {
+        return carRepository.findAll()
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
-    public Car getCarById(Long id) {
-        return carRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Nie znaleziono samochodu o ID: " + id));
-    }
-
-    public Car createCar(Car car) {
-        AppUser currentUser = getCurrentUser();
-
-        car.setId(null);
-        car.setOwner(currentUser);
-
-        return carRepository.save(car);
+    public CarResponse getCarById(Long id) {
+        return toResponse(findCarById(id));
     }
 
     @Transactional
-    public Car updateCar(Long id, Car updatedCar) {
-        Car car = getCarById(id);
+    public CarResponse createCar(CarRequest request) {
+        AppUser currentUser = getCurrentUser();
+
+        Car car = new Car();
+        updateCarFields(car, request);
+        car.setOwner(currentUser);
+
+        Car savedCar = carRepository.save(car);
+
+        return toResponse(savedCar);
+    }
+
+    @Transactional
+    public CarResponse updateCar(Long id, CarRequest request) {
+        Car car = findCarById(id);
         AppUser currentUser = getCurrentUser();
 
         checkOwnerOrAdmin(car, currentUser);
 
-        car.setBrand(updatedCar.getBrand());
-        car.setModel(updatedCar.getModel());
-        car.setYear(updatedCar.getYear());
-        car.setMileage(updatedCar.getMileage());
-        car.setFuelType(updatedCar.getFuelType());
-        car.setPrice(updatedCar.getPrice());
-        car.setAvailable(updatedCar.isAvailable());
+        updateCarFields(car, request);
 
-        return carRepository.save(car);
+        Car updatedCar = carRepository.save(car);
+
+        return toResponse(updatedCar);
     }
 
     @Transactional
     public void deleteCar(Long id) {
-        Car car = getCarById(id);
+        Car car = findCarById(id);
         AppUser currentUser = getCurrentUser();
 
         checkOwnerOrAdmin(car, currentUser);
@@ -78,17 +79,58 @@ public class CarService {
         carRepository.delete(car);
     }
 
-    public List<Car> searchByBrand(String brand) {
-        return carRepository.findByBrandIgnoreCase(brand);
+    public List<CarResponse> searchByBrand(String brand) {
+        return carRepository.findByBrandIgnoreCase(brand)
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
-    public List<Car> searchByModel(String model) {
-        return carRepository.findByModelContainingIgnoreCase(model);
+    public List<CarResponse> searchByModel(String model) {
+        return carRepository.findByModelContainingIgnoreCase(model)
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
-    public List<Car> getCarsUpToPrice(BigDecimal price) {
-        return carRepository.findByPriceLessThanEqual(price.doubleValue());
+    public List<CarResponse> getCarsUpToPrice(BigDecimal price) {
+        return carRepository.findByPriceLessThanEqual(price.doubleValue())
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
+
+    private Car findCarById(Long id) {
+        return carRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Nie znaleziono samochodu o ID: " + id
+                ));
+    }
+
+    private void updateCarFields(Car car, CarRequest request) {
+        car.setBrand(request.brand());
+        car.setModel(request.model());
+        car.setYear(request.year());
+        car.setMileage(request.mileage());
+        car.setFuelType(request.fuelType());
+        car.setPrice(request.price());
+        car.setAvailable(request.available());
+    }
+
+    private CarResponse toResponse(Car car) {
+        return new CarResponse(
+                car.getId(),
+                car.getBrand(),
+                car.getModel(),
+                car.getYear(),
+                car.getMileage(),
+                car.getFuelType(),
+                car.getPrice(),
+                car.isAvailable()
+        );
+    }
+
     private AppUser getCurrentUser() {
         Authentication authentication =
                 SecurityContextHolder.getContext().getAuthentication();
