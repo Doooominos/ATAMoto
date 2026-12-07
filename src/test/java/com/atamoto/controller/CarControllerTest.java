@@ -1,3 +1,4 @@
+
 package com.atamoto.controller;
 
 import com.atamoto.dto.CarRequest;
@@ -8,10 +9,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.multipart.MultipartFile;
+
 import java.util.List;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -150,5 +155,57 @@ class CarControllerTest {
                 .andExpect(status().isBadRequest());
 
         verify(carService, never()).createCar(any(CarRequest.class));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void importCarsShouldReturnCreatedAndImportedCars() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "cars.json",
+                "application/json",
+                """
+                [
+                    {
+                        "brand": "Toyota",
+                        "model": "Corolla",
+                        "year": 2020,
+                        "mileage": 50000,
+                        "fuelType": "Benzyna",
+                        "price": 55000,
+                        "available": true,
+                        "categoryId": 1
+                    }
+                ]
+                """.getBytes()
+        );
+
+        CarResponse response = new CarResponse(
+                1L,
+                "Toyota",
+                "Corolla",
+                2020,
+                50000,
+                "Benzyna",
+                55000.0,
+                true,
+                1L,
+                "SUV"
+        );
+
+        when(carService.importCars(any(MultipartFile.class)))
+                .thenReturn(List.of(response));
+
+        mockMvc.perform(multipart("/api/cars/import")
+                        .file(file))
+                .andExpect(status().isCreated())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].brand").value("Toyota"))
+                .andExpect(jsonPath("$[0].model").value("Corolla"))
+                .andExpect(jsonPath("$[0].categoryId").value(1))
+                .andExpect(jsonPath("$[0].categoryName").value("SUV"));
+
+        verify(carService).importCars(any(MultipartFile.class));
     }
 }
