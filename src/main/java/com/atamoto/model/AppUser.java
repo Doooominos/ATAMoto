@@ -1,6 +1,7 @@
 package com.atamoto.model;
 
 import jakarta.persistence.*;
+import lombok.Setter;
 
 @Entity
 @Table(name = "app_users")
@@ -10,12 +11,15 @@ public class AppUser {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Setter
     @Column(nullable = false, unique = true, length = 100)
     private String email;
 
+    @Setter
     @Column(nullable = false)
     private String password;
 
+    @Setter
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private UserRole role = UserRole.USER;
@@ -31,19 +35,12 @@ public class AppUser {
         return email;
     }
 
-    public void setEmail(String email) {this.email = email;}
-
     public String getPassword() {
         return password;
     }
-
-    public void setPassword(String password) {this.password = password;}
 
     public UserRole getRole() {
         return role;
     }
 
-    public void setRole(UserRole role) {
-        this.role = role;
-    }
 }

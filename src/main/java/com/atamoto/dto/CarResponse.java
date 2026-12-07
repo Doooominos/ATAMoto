@@ -1,5 +1,7 @@
 package com.atamoto.dto;
 
+import java.math.BigDecimal;
+
 public record CarResponse(
         Long id,
         String brand,
@@ -7,7 +9,7 @@ public record CarResponse(
         int year,
         int mileage,
         String fuelType,
-        double price,
+        BigDecimal price,
         boolean available,
         Long categoryId,
         String categoryName

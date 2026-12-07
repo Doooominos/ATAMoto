@@ -5,6 +5,7 @@ import com.atamoto.dto.CategoryResponse;
 import com.atamoto.model.Category;
 import com.atamoto.repository.CarRepository;
 import com.atamoto.repository.CategoryRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +26,7 @@ public class CategoryService {
         this.carRepository = carRepository;
     }
 
+    @Transactional(readOnly = true)
     public List<CategoryResponse> getAllCategories() {
         return categoryRepository.findAll()
                 .stream()
@@ -32,6 +34,7 @@ public class CategoryService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public CategoryResponse getCategoryById(Long id) {
         return toResponse(findCategoryById(id));
     }
@@ -44,7 +47,7 @@ public class CategoryService {
         category.setName(request.name().trim());
         category.setDescription(request.description());
 
-        return toResponse(categoryRepository.save(category));
+        return saveAndFlush(category);
     }
 
     @Transactional
@@ -56,7 +59,7 @@ public class CategoryService {
         category.setName(request.name().trim());
         category.setDescription(request.description());
 
-        return toResponse(categoryRepository.save(category));
+        return saveAndFlush(category);
     }
 
     @Transactional
@@ -73,11 +76,23 @@ public class CategoryService {
         categoryRepository.delete(category);
     }
 
+    @Transactional(readOnly = true)
     public List<CategoryResponse> searchCategories(String name) {
         return categoryRepository.findByNameContainingIgnoreCase(name)
                 .stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    private CategoryResponse saveAndFlush(Category category) {
+        try {
+            return toResponse(categoryRepository.saveAndFlush(category));
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Kategoria o podanej nazwie już istnieje"
+            );
+        }
     }
 
     private Category findCategoryById(Long id) {

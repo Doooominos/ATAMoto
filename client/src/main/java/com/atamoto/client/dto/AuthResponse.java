@@ -1,4 +1,9 @@
 package com.atamoto.client.dto;
 
-public class AuthResponse {
+public record AuthResponse(
+        String token,
+        String tokenType,
+        String email,
+        String role
+) {
 }

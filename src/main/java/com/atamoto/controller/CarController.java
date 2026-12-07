@@ -4,13 +4,16 @@ import com.atamoto.dto.CarRequest;
 import com.atamoto.dto.CarResponse;
 import com.atamoto.service.CarService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -36,21 +39,21 @@ public class CarController {
 
     @GetMapping("/search")
     public List<CarResponse> searchCarsByBrand(
-            @RequestParam String brand
+            @RequestParam @NotBlank @Size(max = 100) String brand
     ) {
         return carService.searchByBrand(brand);
     }
 
     @GetMapping("/search/model")
     public List<CarResponse> searchCarsByModel(
-            @RequestParam String model
+            @RequestParam @NotBlank @Size(max = 100) String model
     ) {
         return carService.searchByModel(model);
     }
 
     @GetMapping("/search/price")
     public List<CarResponse> searchCarsByPrice(
-            @RequestParam BigDecimal maxPrice
+            @RequestParam @Positive BigDecimal maxPrice
     ) {
         return carService.getCarsUpToPrice(maxPrice);
     }
@@ -82,7 +85,7 @@ public class CarController {
         HttpHeaders headers = new HttpHeaders();
 
         headers.setContentDisposition(
-                org.springframework.http.ContentDisposition
+                ContentDisposition
                         .attachment()
                         .filename("cars.json")
                         .build()
