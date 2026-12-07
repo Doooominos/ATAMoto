@@ -2,10 +2,14 @@ package com.atamoto.controller;
 
 import com.atamoto.dto.CategoryRequest;
 import com.atamoto.dto.CategoryResponse;
+import com.atamoto.security.JwtConfig;
+import com.atamoto.security.JwtRoleConverter;
+import com.atamoto.security.SecurityConfig;
 import com.atamoto.service.CategoryService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -17,9 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(value = CategoryController.class, properties = "atamoto.jwt.secret=01234567890123456789012345678901")
-@org.springframework.context.annotation.Import(
-        com.atamoto.security.SecurityConfig.class
-)
+@Import({SecurityConfig.class, JwtConfig.class, JwtRoleConverter.class})
 class CategoryControllerTest {
 
     @Autowired
@@ -51,7 +53,7 @@ class CategoryControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "USER")
+    @WithMockUser(roles = "ADMIN")
     void createCategoryShouldCreateCategory() throws Exception {
 
         CategoryResponse response = new CategoryResponse(
@@ -83,7 +85,7 @@ class CategoryControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "USER")
+    @WithMockUser(roles = "ADMIN")
     void createCategoryShouldReturnBadRequestWhenNameIsBlank() throws Exception {
 
         String invalidRequest = """
@@ -100,5 +102,24 @@ class CategoryControllerTest {
 
         verify(categoryService, never())
                 .createCategory(any(CategoryRequest.class));
+    }
+
+    @Test
+    void searchCategoriesShouldReturnBadRequestWhenNameIsBlank() throws Exception {
+        mockMvc.perform(get("/api/categories/search").param("name", " "))
+                .andExpect(status().isBadRequest());
+
+        verify(categoryService, never()).searchCategories(any());
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void createCategoryShouldBeForbiddenForUser() throws Exception {
+        mockMvc.perform(post("/api/categories")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Sedan\", \"description\": \"x\"}"))
+                .andExpect(status().isForbidden());
+
+        verify(categoryService, never()).createCategory(any(CategoryRequest.class));
     }
 }

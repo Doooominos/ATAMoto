@@ -8,28 +8,20 @@ import com.atamoto.model.Category;
 import com.atamoto.model.UserRole;
 import com.atamoto.repository.CarRepository;
 import com.atamoto.repository.CategoryRepository;
-import com.atamoto.repository.UserRepository;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.ObjectMapper;
-import jakarta.validation.Validator;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
-import java.io.IOException;
-import java.io.InputStream;
+
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -42,18 +34,14 @@ class CarServiceTest {
     private CarRepository carRepository;
 
     @Mock
-    private UserRepository userRepository;
-
-    @Mock
     private CategoryRepository categoryRepository;
 
     @Mock
-    private ObjectMapper objectMapper;
+    private CurrentUserService currentUserService;
 
     @Mock
-    private Validator validator;
+    private CarImportService carImportService;
 
-    @InjectMocks
     private CarService carService;
 
     private AppUser user;
@@ -62,28 +50,21 @@ class CarServiceTest {
     @BeforeEach
     void setUp() {
         user = createUser(1L, "user@test.com", UserRole.USER);
-
         category = new Category(1L, "SUV", "Samochody terenowe");
 
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(
-                        user.getEmail(),
-                        "password",
-                        List.of()
-                )
+        carService = new CarService(
+                carRepository,
+                categoryRepository,
+                currentUserService,
+                new CarAccessService(),
+                carImportService,
+                new CarMapper()
         );
-    }
-
-    @AfterEach
-    void tearDown() {
-        SecurityContextHolder.clearContext();
     }
 
     @Test
     void getAllCarsShouldReturnAllCars() {
-        Car car = createCar(1L, user);
-
-        when(carRepository.findAll()).thenReturn(List.of(car));
+        when(carRepository.findAll()).thenReturn(List.of(createCar(1L, user)));
 
         List<CarResponse> result = carService.getAllCars();
 
@@ -93,15 +74,14 @@ class CarServiceTest {
 
     @Test
     void getCarByIdShouldReturnCar() {
-        Car car = createCar(1L, user);
-
-        when(carRepository.findById(1L)).thenReturn(Optional.of(car));
+        when(carRepository.findById(1L)).thenReturn(Optional.of(createCar(1L, user)));
 
         CarResponse result = carService.getCarById(1L);
 
         assertEquals(1L, result.id());
         assertEquals("Toyota", result.brand());
         assertEquals("Corolla", result.model());
+        assertEquals(0, new BigDecimal("55000.00").compareTo(result.price()));
     }
 
     @Test
@@ -117,13 +97,22 @@ class CarServiceTest {
     }
 
     @Test
+    void getCarsUpToPriceShouldQueryRepositoryWithBigDecimal() {
+        BigDecimal maxPrice = new BigDecimal("60000.00");
+
+        when(carRepository.findByPriceLessThanEqual(maxPrice))
+                .thenReturn(List.of(createCar(1L, user)));
+
+        List<CarResponse> result = carService.getCarsUpToPrice(maxPrice);
+
+        assertEquals(1, result.size());
+        verify(carRepository).findByPriceLessThanEqual(maxPrice);
+    }
+
+    @Test
     void createCarShouldSaveCarWithCurrentUserAsOwner() {
-        when(userRepository.findByEmail(user.getEmail()))
-                .thenReturn(Optional.of(user));
-
-        when(categoryRepository.findById(1L))
-                .thenReturn(Optional.of(category));
-
+        when(currentUserService.getCurrentUser()).thenReturn(user);
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(category));
         when(carRepository.save(any(Car.class)))
                 .thenAnswer(invocation -> {
                     Car savedCar = invocation.getArgument(0);
@@ -150,27 +139,16 @@ class CarServiceTest {
         Car car = createCar(1L, user);
 
         when(carRepository.findById(1L)).thenReturn(Optional.of(car));
-
-        when(userRepository.findByEmail(user.getEmail()))
-                .thenReturn(Optional.of(user));
-
-        when(categoryRepository.findById(1L))
-                .thenReturn(Optional.of(category));
-
+        when(currentUserService.getCurrentUser()).thenReturn(user);
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(category));
         when(carRepository.save(any(Car.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         CarResponse result = carService.updateCar(
                 1L,
                 new CarRequest(
-                        "Honda",
-                        "Civic",
-                        2022,
-                        20000,
-                        "Benzyna",
-                        70000,
-                        true,
-                        1L
+                        "Honda", "Civic", 2022, 20000, "Benzyna",
+                        new BigDecimal("70000.00"), true, 1L
                 )
         );
 
@@ -183,19 +161,27 @@ class CarServiceTest {
     }
 
     @Test
-    void updateCarShouldRejectAnotherUsersCar() {
-        AppUser anotherUser = createUser(
-                2L,
-                "another@test.com",
-                UserRole.USER
-        );
-
-        Car car = createCar(1L, anotherUser);
+    void updateCarShouldAllowAdminToUpdateAnotherUsersCar() {
+        AppUser admin = createUser(3L, "admin@test.com", UserRole.ADMIN);
+        Car car = createCar(1L, user);
 
         when(carRepository.findById(1L)).thenReturn(Optional.of(car));
+        when(currentUserService.getCurrentUser()).thenReturn(admin);
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(category));
+        when(carRepository.save(any(Car.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
-        when(userRepository.findByEmail(user.getEmail()))
-                .thenReturn(Optional.of(user));
+        carService.updateCar(1L, createCarRequest());
+
+        verify(carRepository).save(car);
+    }
+
+    @Test
+    void updateCarShouldRejectAnotherUsersCar() {
+        Car car = createCar(1L, createUser(2L, "another@test.com", UserRole.USER));
+
+        when(carRepository.findById(1L)).thenReturn(Optional.of(car));
+        when(currentUserService.getCurrentUser()).thenReturn(user);
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -211,9 +197,7 @@ class CarServiceTest {
         Car car = createCar(1L, user);
 
         when(carRepository.findById(1L)).thenReturn(Optional.of(car));
-
-        when(userRepository.findByEmail(user.getEmail()))
-                .thenReturn(Optional.of(user));
+        when(currentUserService.getCurrentUser()).thenReturn(user);
 
         carService.deleteCar(1L);
 
@@ -221,40 +205,47 @@ class CarServiceTest {
     }
 
     @Test
-    void importCarsShouldSaveAllCarsWithCurrentUserAsOwner() throws IOException {
-        CarRequest firstRequest = createCarRequest();
+    void deleteCarShouldAllowAdminToDeleteAnotherUsersCar() {
+        AppUser admin = createUser(3L, "admin@test.com", UserRole.ADMIN);
+        Car car = createCar(1L, user);
 
+        when(carRepository.findById(1L)).thenReturn(Optional.of(car));
+        when(currentUserService.getCurrentUser()).thenReturn(admin);
+
+        carService.deleteCar(1L);
+
+        verify(carRepository).delete(car);
+    }
+
+    @Test
+    void deleteCarShouldRejectAnotherUsersCar() {
+        Car car = createCar(1L, createUser(2L, "another@test.com", UserRole.USER));
+
+        when(carRepository.findById(1L)).thenReturn(Optional.of(car));
+        when(currentUserService.getCurrentUser()).thenReturn(user);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> carService.deleteCar(1L)
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        verify(carRepository, never()).delete(any(Car.class));
+    }
+
+    @Test
+    void importCarsShouldSaveAllCarsWithCurrentUserAsOwner() {
         CarRequest secondRequest = new CarRequest(
-                "BMW",
-                "320d",
-                2019,
-                80000,
-                "Diesel",
-                75000,
-                true,
-                1L
+                "BMW", "320d", 2019, 80000, "Diesel",
+                new BigDecimal("75000.00"), true, 1L
         );
 
-        MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "cars.json",
-                "application/json",
-                "[]".getBytes()
-        );
+        MockMultipartFile file = jsonFile("[]");
 
-        when(objectMapper.readValue(
-                any(InputStream.class),
-                any(TypeReference.class)
-        )).thenReturn(List.of(firstRequest, secondRequest));
-
-        doReturn(Set.of()).when(validator).validate(any(CarRequest.class));
-
-        when(userRepository.findByEmail(user.getEmail()))
-                .thenReturn(Optional.of(user));
-
-        when(categoryRepository.findById(1L))
-                .thenReturn(Optional.of(category));
-
+        when(carImportService.readAndValidate(file))
+                .thenReturn(List.of(createCarRequest(), secondRequest));
+        when(currentUserService.getCurrentUser()).thenReturn(user);
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(category));
         when(carRepository.saveAll(any()))
                 .thenAnswer(invocation -> {
                     Iterable<Car> savedCars = invocation.getArgument(0);
@@ -288,13 +279,11 @@ class CarServiceTest {
     }
 
     @Test
-    void importCarsShouldRejectEmptyFile() {
-        MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "cars.json",
-                "application/json",
-                new byte[0]
-        );
+    void importCarsShouldPropagateErrorFromImportService() {
+        MockMultipartFile file = jsonFile("niepoprawny json");
+
+        when(carImportService.readAndValidate(file))
+                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Błąd"));
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -302,62 +291,19 @@ class CarServiceTest {
         );
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-        verifyNoInteractions(objectMapper);
+
+        verifyNoInteractions(currentUserService, categoryRepository);
         verify(carRepository, never()).saveAll(any());
     }
 
     @Test
-    void importCarsShouldRejectInvalidJson() {
-        MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "cars.json",
-                "application/json",
-                "niepoprawny json".getBytes()
-        );
+    void importCarsShouldRejectCarWithMissingCategory() {
+        MockMultipartFile file = jsonFile("[]");
 
-        ObjectMapper realObjectMapper = new ObjectMapper();
-
-        CarService service = new CarService(
-                carRepository,
-                userRepository,
-                categoryRepository,
-                realObjectMapper,
-                validator
-        );
-
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> service.importCars(file)
-        );
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-
-        verifyNoInteractions(userRepository);
-        verifyNoInteractions(categoryRepository);
-        verify(carRepository, never()).saveAll(any());
-    }
-
-    @Test
-    void importCarsShouldRejectCarWithMissingCategory() throws IOException {
-        MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "cars.json",
-                "application/json",
-                "[]".getBytes()
-        );
-
-        when(objectMapper.readValue(
-                any(InputStream.class),
-                any(TypeReference.class)
-        )).thenReturn(List.of(createCarRequest()));
-
-        doReturn(Set.of()).when(validator).validate(any(CarRequest.class));
-
-        when(userRepository.findByEmail(user.getEmail()))
-                .thenReturn(Optional.of(user));
-
-        when(categoryRepository.findById(1L))
-                .thenReturn(Optional.empty());
+        when(carImportService.readAndValidate(file))
+                .thenReturn(List.of(createCarRequest()));
+        when(currentUserService.getCurrentUser()).thenReturn(user);
+        when(categoryRepository.findById(1L)).thenReturn(Optional.empty());
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -368,16 +314,16 @@ class CarServiceTest {
         verify(carRepository, never()).saveAll(any());
     }
 
+    private MockMultipartFile jsonFile(String content) {
+        return new MockMultipartFile(
+                "file", "cars.json", "application/json", content.getBytes()
+        );
+    }
+
     private CarRequest createCarRequest() {
         return new CarRequest(
-                "Toyota",
-                "Corolla",
-                2020,
-                50000,
-                "Benzyna",
-                55000,
-                true,
-                1L
+                "Toyota", "Corolla", 2020, 50000, "Benzyna",
+                new BigDecimal("55000.00"), true, 1L
         );
     }
 
@@ -389,7 +335,7 @@ class CarServiceTest {
         car.setYear(2020);
         car.setMileage(50000);
         car.setFuelType("Benzyna");
-        car.setPrice(55000);
+        car.setPrice(new BigDecimal("55000.00"));
         car.setAvailable(true);
         car.setOwner(owner);
         return car;

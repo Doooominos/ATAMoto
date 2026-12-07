@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
@@ -79,7 +80,7 @@ class CategoryServiceTest {
         when(categoryRepository.existsByNameIgnoreCase("Sedan"))
                 .thenReturn(false);
 
-        when(categoryRepository.save(any(Category.class)))
+        when(categoryRepository.saveAndFlush(any(Category.class)))
                 .thenAnswer(invocation -> {
                     Category saved = invocation.getArgument(0);
                     saved.setId(2L);
@@ -91,7 +92,7 @@ class CategoryServiceTest {
         assertEquals(2L, result.id());
         assertEquals("Sedan", result.name());
 
-        verify(categoryRepository).save(any(Category.class));
+        verify(categoryRepository).saveAndFlush(any(Category.class));
     }
 
     @Test
@@ -127,5 +128,65 @@ class CategoryServiceTest {
 
         assertEquals(1, result.size());
         assertEquals("SUV", result.get(0).name());
+    }
+
+    @Test
+    void shouldNotCreateCategoryWithExistingName() {
+        when(categoryRepository.existsByNameIgnoreCase("SUV")).thenReturn(true);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> categoryService.createCategory(new CategoryRequest("SUV", "x"))
+        );
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        verify(categoryRepository, never()).saveAndFlush(any(Category.class));
+    }
+
+    @Test
+    void shouldReturnConflictWhenDatabaseRejectsDuplicateNameOnCreate() {
+        when(categoryRepository.existsByNameIgnoreCase("Sedan")).thenReturn(false);
+        when(categoryRepository.saveAndFlush(any(Category.class)))
+                .thenThrow(new DataIntegrityViolationException("uk_category_name"));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> categoryService.createCategory(new CategoryRequest("Sedan", "x"))
+        );
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+    }
+
+    @Test
+    void shouldUpdateCategory() {
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(category));
+        when(categoryRepository.existsByNameIgnoreCaseAndIdNot("Kombi", 1L))
+                .thenReturn(false);
+        when(categoryRepository.saveAndFlush(any(Category.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        CategoryResponse result = categoryService.updateCategory(
+                1L,
+                new CategoryRequest(" Kombi ", "Nadwozie kombi")
+        );
+
+        assertEquals("Kombi", result.name());
+        assertEquals("Nadwozie kombi", result.description());
+    }
+
+    @Test
+    void shouldReturnConflictWhenDatabaseRejectsDuplicateNameOnUpdate() {
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(category));
+        when(categoryRepository.existsByNameIgnoreCaseAndIdNot("Kombi", 1L))
+                .thenReturn(false);
+        when(categoryRepository.saveAndFlush(any(Category.class)))
+                .thenThrow(new DataIntegrityViolationException("uk_category_name"));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> categoryService.updateCategory(1L, new CategoryRequest("Kombi", "x"))
+        );
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
     }
 }

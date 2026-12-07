@@ -3,6 +3,9 @@ package com.atamoto.controller;
 
 import com.atamoto.dto.CarRequest;
 import com.atamoto.dto.CarResponse;
+import com.atamoto.security.JwtConfig;
+import com.atamoto.security.JwtRoleConverter;
+import com.atamoto.security.SecurityConfig;
 import com.atamoto.service.CarService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +18,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -26,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         value = CarController.class,
         properties = "atamoto.jwt.secret=01234567890123456789012345678901"
 )
-@Import(com.atamoto.security.SecurityConfig.class)
+@Import({SecurityConfig.class, JwtConfig.class, JwtRoleConverter.class})
 class CarControllerTest {
 
     @Autowired
@@ -44,7 +48,7 @@ class CarControllerTest {
                 2020,
                 50000,
                 "Benzyna",
-                55000.0,
+                new BigDecimal("55000.00"),
                 true,
                 1L,
                 "SUV"
@@ -74,7 +78,7 @@ class CarControllerTest {
                 2020,
                 50000,
                 "Benzyna",
-                55000.0,
+                new BigDecimal("55000.00"),
                 true,
                 1L,
                 "SUV"
@@ -158,7 +162,7 @@ class CarControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "USER")
+    @WithMockUser(roles = "ADMIN")
     void importCarsShouldReturnCreatedAndImportedCars() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
                 "file",
@@ -187,7 +191,7 @@ class CarControllerTest {
                 2020,
                 50000,
                 "Benzyna",
-                55000.0,
+                new BigDecimal("55000.00"),
                 true,
                 1L,
                 "SUV"
@@ -207,5 +211,79 @@ class CarControllerTest {
                 .andExpect(jsonPath("$[0].categoryName").value("SUV"));
 
         verify(carService).importCars(any(MultipartFile.class));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void deleteCarShouldBeAllowedForUser() throws Exception {
+        mockMvc.perform(delete("/api/cars/{id}", 1L))
+                .andExpect(status().isNoContent());
+
+        verify(carService).deleteCar(1L);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void deleteCarShouldBeAllowedForAdmin() throws Exception {
+        mockMvc.perform(delete("/api/cars/{id}", 1L))
+                .andExpect(status().isNoContent());
+
+        verify(carService).deleteCar(1L);
+    }
+
+    @Test
+    void deleteCarShouldReturnUnauthorizedWhenNotLoggedIn() throws Exception {
+        mockMvc.perform(delete("/api/cars/{id}", 1L))
+                .andExpect(status().isUnauthorized());
+
+        verify(carService, never()).deleteCar(any());
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void importCarsShouldBeForbiddenForUser() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "cars.json", "application/json", "[]".getBytes()
+        );
+
+        mockMvc.perform(multipart("/api/cars/import").file(file))
+                .andExpect(status().isForbidden());
+
+        verify(carService, never()).importCars(any(MultipartFile.class));
+    }
+
+    @Test
+    void searchByBrandShouldReturnBadRequestWhenBrandIsBlank() throws Exception {
+        mockMvc.perform(get("/api/cars/search").param("brand", "  "))
+                .andExpect(status().isBadRequest());
+
+        verify(carService, never()).searchByBrand(any());
+    }
+
+    @Test
+    void searchByModelShouldReturnBadRequestWhenModelIsTooLong() throws Exception {
+        mockMvc.perform(get("/api/cars/search/model").param("model", "a".repeat(101)))
+                .andExpect(status().isBadRequest());
+
+        verify(carService, never()).searchByModel(any());
+    }
+
+    @Test
+    void searchByPriceShouldReturnBadRequestWhenMaxPriceIsNotPositive() throws Exception {
+        mockMvc.perform(get("/api/cars/search/price").param("maxPrice", "0"))
+                .andExpect(status().isBadRequest());
+
+        verify(carService, never()).getCarsUpToPrice(any());
+    }
+
+    @Test
+    void searchByPriceShouldPassBigDecimalToService() throws Exception {
+        when(carService.getCarsUpToPrice(new BigDecimal("60000.50")))
+                .thenReturn(List.of());
+
+        mockMvc.perform(get("/api/cars/search/price").param("maxPrice", "60000.50"))
+                .andExpect(status().isOk());
+
+        verify(carService).getCarsUpToPrice(new BigDecimal("60000.50"));
     }
 }

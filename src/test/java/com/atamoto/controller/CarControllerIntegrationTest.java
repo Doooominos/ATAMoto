@@ -18,6 +18,8 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -65,11 +67,23 @@ class CarControllerIntegrationTest {
         testCar.setYear(2022);
         testCar.setMileage(25000);
         testCar.setFuelType("Benzyna");
-        testCar.setPrice(75000.0);
+        testCar.setPrice(new BigDecimal("75000.00"));
         testCar.setAvailable(true);
         testCar.setOwner(testUser);
         testCar.setCategory(testCategory);
         testCar = carRepository.save(testCar);
+
+        AppUser admin = new AppUser();
+        admin.setEmail("admin@test.com");
+        admin.setPassword("test-password");
+        admin.setRole(UserRole.ADMIN);
+        userRepository.save(admin);
+
+        AppUser other = new AppUser();
+        other.setEmail("other@test.com");
+        other.setPassword("test-password");
+        other.setRole(UserRole.USER);
+        userRepository.save(other);
     }
 
     @Test
@@ -155,6 +169,7 @@ class CarControllerIntegrationTest {
     }
 
     @Test
+    @WithMockUser(username = "admin@test.com", roles = "ADMIN")
     void shouldDeleteCar() throws Exception {
         Long carId = testCar.getId();
 
@@ -167,6 +182,7 @@ class CarControllerIntegrationTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void shouldExportCarsAsJson() throws Exception {
         mockMvc.perform(get("/api/cars/export"))
                 .andExpect(status().isOk())
@@ -179,6 +195,7 @@ class CarControllerIntegrationTest {
     }
 
     @Test
+    @WithMockUser(username = "admin@test.com", roles = "ADMIN")
     void shouldImportCarsFromJson() throws Exception {
         String json = """
                 [
@@ -207,5 +224,73 @@ class CarControllerIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$[0].brand").value("Audi"))
                 .andExpect(jsonPath("$[0].model").value("A4"));
+    }
+
+    @Test
+    void shouldDeleteOwnCarAsUser() throws Exception {
+        Long carId = testCar.getId();
+
+        mockMvc.perform(delete("/api/cars/{id}", carId))
+                .andExpect(status().isNoContent());
+
+        org.junit.jupiter.api.Assertions.assertFalse(
+                carRepository.existsById(carId)
+        );
+    }
+
+    @Test
+    @WithMockUser(username = "other@test.com", roles = "USER")
+    void shouldNotDeleteAnotherUsersCar() throws Exception {
+        Long carId = testCar.getId();
+
+        mockMvc.perform(delete("/api/cars/{id}", carId))
+                .andExpect(status().isForbidden());
+
+        org.junit.jupiter.api.Assertions.assertTrue(
+                carRepository.existsById(carId)
+        );
+    }
+
+    @Test
+    @WithMockUser(username = "other@test.com", roles = "USER")
+    void shouldNotUpdateAnotherUsersCar() throws Exception {
+        String requestBody = """
+                {
+                    "brand": "Toyota",
+                    "model": "Camry",
+                    "year": 2023,
+                    "mileage": 10000,
+                    "fuelType": "Hybryda",
+                    "price": 120000,
+                    "available": true,
+                    "categoryId": %d
+                }
+                """.formatted(testCategory.getId());
+
+        mockMvc.perform(put("/api/cars/{id}", testCar.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldRejectPriceWithMoreThanTwoDecimalPlaces() throws Exception {
+        String requestBody = """
+                {
+                    "brand": "BMW",
+                    "model": "320d",
+                    "year": 2021,
+                    "mileage": 40000,
+                    "fuelType": "Diesel",
+                    "price": 95000.123,
+                    "available": true,
+                    "categoryId": %d
+                }
+                """.formatted(testCategory.getId());
+
+        mockMvc.perform(post("/api/cars")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isBadRequest());
     }
 }
