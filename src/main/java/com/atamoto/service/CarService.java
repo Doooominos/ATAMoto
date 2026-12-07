@@ -9,15 +9,24 @@ import com.atamoto.model.UserRole;
 import com.atamoto.repository.CarRepository;
 import com.atamoto.repository.CategoryRepository;
 import com.atamoto.repository.UserRepository;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 @Service
 public class CarService {
@@ -25,17 +34,24 @@ public class CarService {
     private final CarRepository carRepository;
     private final UserRepository userRepository;
     private final CategoryRepository categoryRepository;
+    private final ObjectMapper objectMapper;
+    private final Validator validator;
 
     public CarService(
             CarRepository carRepository,
             UserRepository userRepository,
-            CategoryRepository categoryRepository
+            CategoryRepository categoryRepository,
+            ObjectMapper objectMapper,
+            Validator validator
     ) {
         this.carRepository = carRepository;
         this.userRepository = userRepository;
         this.categoryRepository = categoryRepository;
+        this.objectMapper = objectMapper;
+        this.validator = validator;
     }
 
+    @Transactional(readOnly = true)
     public List<CarResponse> getAllCars() {
         return carRepository.findAll()
                 .stream()
@@ -43,6 +59,7 @@ public class CarService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public CarResponse getCarById(Long id) {
         return toResponse(findCarById(id));
     }
@@ -84,6 +101,7 @@ public class CarService {
         carRepository.delete(car);
     }
 
+    @Transactional(readOnly = true)
     public List<CarResponse> searchByBrand(String brand) {
         return carRepository.findByBrandIgnoreCase(brand)
                 .stream()
@@ -91,6 +109,7 @@ public class CarService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<CarResponse> searchByModel(String model) {
         return carRepository.findByModelContainingIgnoreCase(model)
                 .stream()
@@ -98,8 +117,77 @@ public class CarService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<CarResponse> getCarsUpToPrice(BigDecimal price) {
         return carRepository.findByPriceLessThanEqual(price.doubleValue())
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public List<CarResponse> importCars(MultipartFile file) {
+
+        if (file == null || file.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Plik JSON jest pusty"
+            );
+        }
+
+        List<CarRequest> requests;
+
+        try {
+            requests = objectMapper.readValue(
+                    file.getInputStream(),
+                    new TypeReference<List<CarRequest>>() {}
+            );
+        } catch (IOException | JacksonException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Nie udało się odczytać pliku JSON"
+            );
+        }
+
+        if (requests == null || requests.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Plik JSON nie zawiera samochodów"
+            );
+        }
+
+        AppUser currentUser = getCurrentUser();
+
+        List<Car> cars = new ArrayList<>();
+
+        for (int i = 0; i < requests.size(); i++) {
+
+            CarRequest request = requests.get(i);
+
+            Set<ConstraintViolation<CarRequest>> violations =
+                    validator.validate(request);
+
+            if (!violations.isEmpty()) {
+                String errors = violations.stream()
+                        .map(ConstraintViolation::getMessage)
+                        .reduce((a, b) -> a + "; " + b)
+                        .orElse("Niepoprawne dane");
+
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Błąd w samochodzie nr " + (i + 1) + ": " + errors
+                );
+            }
+
+            Car car = new Car();
+
+            updateCarFields(car, request);
+            car.setOwner(currentUser);
+
+            cars.add(car);
+        }
+
+        return carRepository.saveAll(cars)
                 .stream()
                 .map(this::toResponse)
                 .toList();

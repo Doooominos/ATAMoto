@@ -5,7 +5,12 @@ import com.atamoto.dto.CarResponse;
 import com.atamoto.service.CarService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -70,5 +75,36 @@ public class CarController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteCar(@PathVariable Long id) {
         carService.deleteCar(id);
+    }
+
+    @GetMapping(value = "/export", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<CarResponse>> exportCars() {
+        HttpHeaders headers = new HttpHeaders();
+
+        headers.setContentDisposition(
+                org.springframework.http.ContentDisposition
+                        .attachment()
+                        .filename("cars.json")
+                        .build()
+        );
+
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        return new ResponseEntity<>(
+                carService.getAllCars(),
+                headers,
+                HttpStatus.OK
+        );
+    }
+
+    @PostMapping(
+            value = "/import",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<CarResponse> importCars(
+            @RequestParam("file") MultipartFile file
+    ) {
+        return carService.importCars(file);
     }
 }
