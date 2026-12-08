@@ -1,7 +1,6 @@
 package com.atamoto.client.filter;
 
 import com.atamoto.client.dto.CarResponse;
-
 import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Predicate;

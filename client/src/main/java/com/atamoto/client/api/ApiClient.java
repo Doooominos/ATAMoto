@@ -4,7 +4,6 @@ import com.atamoto.client.config.ClientConfig;
 import com.atamoto.client.service.AuthTokenManager;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
-
 import java.io.IOException;
 import java.lang.reflect.Type;
 import java.net.URI;
@@ -34,17 +33,6 @@ public class ApiClient {
         this.httpClient = httpClient;
         this.gson = gson;
         this.tokenManager = tokenManager;
-    }
-
-    public <T> T get(String endpoint, Class<T> responseType)
-            throws IOException, InterruptedException {
-
-        HttpRequest request = newRequest(endpoint, DEFAULT_TIMEOUT)
-                .header("Accept", "application/json")
-                .GET()
-                .build();
-
-        return parse(sendForString(request), responseType);
     }
 
     public <T> List<T> getList(String endpoint, Class<T> elementType)
@@ -135,7 +123,6 @@ public class ApiClient {
 
         return response.body();
     }
-
 
     private HttpRequest.Builder jsonRequest(String endpoint) {
         return newRequest(endpoint, DEFAULT_TIMEOUT)

@@ -4,9 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
-
 import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 class JwtRoleConverterTest {

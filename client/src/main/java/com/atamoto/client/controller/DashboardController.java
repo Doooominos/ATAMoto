@@ -31,7 +31,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
-
 import java.io.File;
 import java.util.Locale;
 import java.util.Objects;
@@ -99,7 +98,6 @@ public class DashboardController {
 
         return root;
     }
-
 
     private HBox createTopBar(AuthResponse session) {
         Label title = new Label("ATAMoto");

@@ -19,8 +19,4 @@ public class ApiException extends IOException {
     public int getStatusCode() {
         return statusCode;
     }
-
-    public String getResponseBody() {
-        return responseBody;
-    }
 }

@@ -155,6 +155,7 @@ public class CarDialogController {
             grid.add(field, 1, row);
         }
 
+
         CarRequest toRequest() {
             String brand = brandField.getText().trim();
             String model = modelField.getText().trim();

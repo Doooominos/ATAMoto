@@ -18,7 +18,6 @@ import com.atamoto.client.ui.ErrorMessageResolver;
 import com.atamoto.client.ui.FxAsyncTaskRunner;
 import com.atamoto.client.ui.ScreenNavigator;
 import com.google.gson.Gson;
-
 import java.net.http.HttpClient;
 import java.time.Duration;
 
