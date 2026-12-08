@@ -1,4 +1,3 @@
-
 package com.atamoto.client.ui;
 
 import com.atamoto.client.api.ApiException;
@@ -31,28 +30,21 @@ public class ErrorMessageResolver {
     private String resolveHttpError(int statusCode) {
 
         return switch (statusCode) {
-            case 400 ->
-                    "Nieprawidłowe dane. Sprawdź wprowadzone informacje.";
+            case 400 -> "Nieprawidłowe dane. Sprawdź wprowadzone informacje.";
 
-            case 401 ->
-                    "Sesja wygasła lub dane logowania są nieprawidłowe. "
-                            + "Zaloguj się ponownie.";
+            case 401 -> "Sesja wygasła lub dane logowania są nieprawidłowe. "
+                    + "Zaloguj się ponownie.";
 
-            case 403 ->
-                    "Nie masz uprawnień do wykonania tej operacji. ";
+            case 403 -> "Nie masz uprawnień do wykonania tej operacji. ";
 
-            case 404 ->
-                    "Nie znaleziono wybranego samochodu.";
+            case 404 -> "Nie znaleziono wybranego samochodu.";
 
-            case 409 ->
-                    "Wystąpił konflikt danych. Spróbuj ponownie.";
+            case 409 -> "Wystąpił konflikt danych. Spróbuj ponownie.";
 
-            case 500 ->
-                    "Wystąpił błąd serwera. Spróbuj ponownie później.";
+            case 500 -> "Wystąpił błąd serwera. Spróbuj ponownie później.";
 
-            default ->
-                    "Wystąpił błąd komunikacji z serwerem (HTTP "
-                            + statusCode + ").";
+            default -> "Wystąpił błąd komunikacji z serwerem (HTTP "
+                    + statusCode + ").";
         };
     }
 

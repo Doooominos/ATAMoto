@@ -6,18 +6,10 @@ import com.atamoto.client.config.ClientConfig;
 import com.atamoto.client.controller.CarDialogController;
 import com.atamoto.client.controller.DashboardController;
 import com.atamoto.client.controller.LoginController;
-import com.atamoto.client.service.AuthService;
-import com.atamoto.client.service.AuthTokenManager;
-import com.atamoto.client.service.CarClientService;
-import com.atamoto.client.service.CategoryClientService;
-import com.atamoto.client.service.FileClientService;
-import com.atamoto.client.ui.AlertService;
-import com.atamoto.client.ui.AsyncTaskRunner;
-import com.atamoto.client.ui.CarTableFactory;
-import com.atamoto.client.ui.ErrorMessageResolver;
-import com.atamoto.client.ui.FxAsyncTaskRunner;
-import com.atamoto.client.ui.ScreenNavigator;
+import com.atamoto.client.service.*;
+import com.atamoto.client.ui.*;
 import com.google.gson.Gson;
+
 import java.net.http.HttpClient;
 import java.time.Duration;
 

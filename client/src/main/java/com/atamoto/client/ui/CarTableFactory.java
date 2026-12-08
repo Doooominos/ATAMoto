@@ -4,6 +4,7 @@ import com.atamoto.client.dto.CarResponse;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+
 import java.util.function.Function;
 
 public class CarTableFactory {

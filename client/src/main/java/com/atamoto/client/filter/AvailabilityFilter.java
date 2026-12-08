@@ -1,6 +1,7 @@
 package com.atamoto.client.filter;
 
 import com.atamoto.client.dto.CarResponse;
+
 import java.util.function.Predicate;
 
 public enum AvailabilityFilter {

@@ -4,6 +4,7 @@ import com.atamoto.client.config.ClientConfig;
 import com.atamoto.client.service.AuthTokenManager;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+
 import java.io.IOException;
 import java.lang.reflect.Type;
 import java.net.URI;

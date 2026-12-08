@@ -1,6 +1,7 @@
 package com.atamoto.client.ui;
 
 import javafx.application.Platform;
+
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
