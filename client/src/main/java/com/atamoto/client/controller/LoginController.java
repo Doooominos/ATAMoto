@@ -122,8 +122,17 @@ public class LoginController {
             return "Uzupełnij e-mail i hasło.";
         }
 
+        if (!email.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$")) {
+            return "Podaj poprawny adres e-mail.";
+        }
+
         if (register && password.length() < MIN_PASSWORD_LENGTH) {
-            return "Hasło musi mieć co najmniej " + MIN_PASSWORD_LENGTH + " znaków.";
+            return "Hasło musi mieć co najmniej "
+                    + MIN_PASSWORD_LENGTH + " znaków.";
+        }
+
+        if (register && password.length() > 72) {
+            return "Hasło nie może mieć więcej niż 72 znaki.";
         }
 
         return null;

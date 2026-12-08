@@ -12,4 +12,5 @@ public record CategoryRequest(
         @Size(max = 500, message = "Opis może mieć maksymalnie 500 znaków")
         String description
 
-) {}
+) {
+}

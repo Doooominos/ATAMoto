@@ -5,4 +5,5 @@ public record AuthResponse(
         String tokenType,
         String email,
         String role
-) {}
+) {
+}

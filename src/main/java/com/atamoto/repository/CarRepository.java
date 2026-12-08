@@ -14,7 +14,5 @@ public interface CarRepository extends JpaRepository<Car, Long> {
 
     List<Car> findByPriceLessThanEqual(BigDecimal price);
 
-    List<Car> findByAvailableTrue();
-
     boolean existsByCategory_Id(Long categoryId);
 }
