@@ -145,7 +145,7 @@ Uruchomienie klienta w terminalu projektu:
 | Dodanie, edycja i usunięcie kategorii | ✘ | ✘ | ✔ |
 | Import i eksport JSON | ✘ | ✘ | ✔ |
 
-Reguły dostępu do endpointów są konfigurowane w `SecurityConfig`. Uprawnienie do zmiany konkretnego ogłoszenia sprawdza `CarAccessService`. Endpoint `DELETE /api/cars/**` jest dostępny dla ról `USER` i `ADMIN`, ale serwis odrzuca próbę usunięcia cudzego ogłoszenia kodem HTTP 403.
+Reguły dostępu do endpointów są konfigurowane w `SecurityConfig`. Uprawnienie do zmiany konkretnego ogłoszenia sprawdza `CarAccessService`. Endpoint `DELETE /api/cars/**` jest dostępny dla ról `USER` i `ADMIN`, ale serwis odrzuca próbę usunięcia cudzego ogłoszenia kodem HTTP 403. Aby zalogować się jako administrator, trzeba stowrzyć ręcznie konto z rolą admin w bazie MySQL.
 
 ## Dokumentacja REST API (OpenAPI)
 
